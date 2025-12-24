@@ -31,8 +31,10 @@ struct ghes {
 	struct list_head elist;
 };
 
+enum context {NO_USE = 0, IN_KERNEL = 1, IN_USER = 2, IN_KERNEL_RECOV = 3 };
 struct ghes_estatus_node {
 	struct llist_node llnode;
+	int context;
 	struct acpi_hest_generic *generic;
 	struct ghes *ghes;
 };
@@ -122,9 +124,9 @@ static inline void *acpi_hest_get_next(struct acpi_hest_generic_data *gdata)
 	     section = acpi_hest_get_next(section))
 
 #ifdef CONFIG_ACPI_APEI_SEA
-int ghes_notify_sea(void);
+int ghes_notify_sea(int context);
 #else
-static inline int ghes_notify_sea(void) { return -ENOENT; }
+static inline int ghes_notify_sea(int context) { return -ENOENT; }
 #endif
 
 struct notifier_block;

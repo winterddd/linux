@@ -17,6 +17,7 @@
 #include <linux/cpumask.h>
 #include <linux/efi.h>
 #include <linux/efi-bgrt.h>
+#include <linux/extable.h>
 #include <linux/init.h>
 #include <linux/irq.h>
 #include <linux/irqdomain.h>
@@ -380,6 +381,26 @@ void __iomem *acpi_os_ioremap(acpi_physical_address phys, acpi_size size)
 	return ioremap_prot(phys, size, prot);
 }
 
+static int error_context(struct pt_regs *regs)
+{
+	const struct exception_table_entry *ex;
+
+	if (user_mode(regs))
+		return IN_USER;
+
+	ex = search_exception_tables(regs->pc);
+	if (!ex)
+		return IN_KERNEL;
+
+	switch (ex->type) {
+	case EX_TYPE_UACCESS_ERR_ZERO:
+		return IN_KERNEL_RECOV;
+
+	default:
+		return IN_KERNEL;
+	}
+}
+
 /*
  * Claim Synchronous External Aborts as a firmware first notification.
  *
@@ -409,7 +430,7 @@ int apei_claim_sea(struct pt_regs *regs)
 	 */
 	local_daif_restore(DAIF_ERRCTX);
 	nmi_enter();
-	err = ghes_notify_sea();
+	err = ghes_notify_sea(error_context(regs));
 	nmi_exit();
 
 	/*
